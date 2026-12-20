@@ -18,6 +18,7 @@ let status = 'terputus' // terputus | menunggu_kode | menghubungkan | terhubung
 let nomor = null
 let sibuk = false
 let terakhirMinta = 0
+let terakhirStiker = 0
 
 const tunggu = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -65,7 +66,7 @@ async function mulai() {
 }
 
 const app = express()
-app.use(express.json())
+app.use(express.json({ limit: '1mb' }))
 
 app.get('/', (req, res) => res.json({ ok: true }))
 
@@ -111,6 +112,39 @@ app.post('/pair', async (req, res) => {
     res.status(500).json({ ok: false, pesan: 'Gagal meminta kode pairing: ' + e.message })
   } finally {
     sibuk = false
+  }
+})
+
+// kirim stiker (WebP 512x512 dalam base64) dari nomor sender ke nomor tujuan
+app.post('/stiker', async (req, res) => {
+  if (status !== 'terhubung' || !sock) {
+    return res.status(409).json({ ok: false, pesan: 'Sender belum terhubung' })
+  }
+  const n = String(req.body?.tujuan || '').replace(/\D/g, '')
+  if (n.length < 8 || n.length > 15 || n.startsWith('0')) {
+    return res.status(400).json({ ok: false, pesan: 'Nomor tujuan tidak valid' })
+  }
+  const buf = Buffer.from(String(req.body?.stiker || ''), 'base64')
+  const webp = buf.length > 100 && buf.length < 500 * 1024 &&
+    buf.subarray(0, 4).toString() === 'RIFF' &&
+    buf.subarray(8, 12).toString() === 'WEBP'
+  if (!webp) {
+    return res.status(400).json({ ok: false, pesan: 'Data stiker tidak valid' })
+  }
+  if (Date.now() - terakhirStiker < 2000) {
+    return res.status(429).json({ ok: false, pesan: 'Terlalu cepat, coba lagi sebentar' })
+  }
+  terakhirStiker = Date.now()
+  try {
+    const [cek] = await sock.onWhatsApp(n)
+    if (!cek || !cek.exists) {
+      return res.status(404).json({ ok: false, pesan: 'Nomor tujuan tidak terdaftar di WhatsApp' })
+    }
+    await sock.sendMessage(cek.jid, { sticker: buf })
+    res.json({ ok: true, dari: nomor, tujuan: n })
+  } catch (e) {
+    console.error('Gagal kirim stiker:', e.message)
+    res.status(500).json({ ok: false, pesan: 'Gagal mengirim stiker: ' + e.message })
   }
 })
 
