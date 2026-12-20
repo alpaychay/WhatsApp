@@ -6,7 +6,8 @@ const {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
-  Browsers
+  Browsers,
+  jidNormalizedUser
 } = require('@whiskeysockets/baileys')
 
 const PORT = process.env.PORT || 3000
@@ -132,11 +133,29 @@ app.post('/stiker', async (req, res) => {
   }
   terakhirStiker = Date.now()
   try {
-    await sock.sendMessage(nomor + '@s.whatsapp.net', { sticker: buf })
+    const jid = jidNormalizedUser(sock.user?.id || (nomor + '@s.whatsapp.net'))
+    console.log('Kirim stiker ke', jid, 'ukuran', buf.length, 'byte')
+    await sock.sendMessage(jid, { sticker: buf, mimetype: 'image/webp' })
     res.json({ ok: true, dari: nomor, tujuan: nomor })
   } catch (e) {
-    console.error('Gagal kirim stiker:', e.message)
+    console.error('Gagal kirim stiker:', e.stack || e.message,
+      JSON.stringify(e.data || e.output?.payload || {}))
     res.status(500).json({ ok: false, pesan: 'Gagal mengirim stiker: ' + e.message })
+  }
+})
+
+// tes: kirim teks biasa ke nomor sender (buka lewat browser)
+app.get('/tes', async (req, res) => {
+  if (status !== 'terhubung' || !sock || !nomor) {
+    return res.status(409).json({ ok: false, pesan: 'Sender belum terhubung' })
+  }
+  try {
+    const jid = jidNormalizedUser(sock.user?.id || (nomor + '@s.whatsapp.net'))
+    await sock.sendMessage(jid, { text: 'Tes dari Multiline' })
+    res.json({ ok: true, jid })
+  } catch (e) {
+    console.error('Gagal kirim tes:', e.stack || e.message)
+    res.status(500).json({ ok: false, pesan: e.message })
   }
 })
 
