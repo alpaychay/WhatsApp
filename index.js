@@ -115,14 +115,10 @@ app.post('/pair', async (req, res) => {
   }
 })
 
-// kirim stiker (WebP 512x512 dalam base64) dari nomor sender ke nomor tujuan
+// kirim stiker (WebP 512x512 dalam base64) ke nomor sender itu sendiri
 app.post('/stiker', async (req, res) => {
-  if (status !== 'terhubung' || !sock) {
+  if (status !== 'terhubung' || !sock || !nomor) {
     return res.status(409).json({ ok: false, pesan: 'Sender belum terhubung' })
-  }
-  const n = String(req.body?.tujuan || '').replace(/\D/g, '')
-  if (n.length < 8 || n.length > 15 || n.startsWith('0')) {
-    return res.status(400).json({ ok: false, pesan: 'Nomor tujuan tidak valid' })
   }
   const buf = Buffer.from(String(req.body?.stiker || ''), 'base64')
   const webp = buf.length > 100 && buf.length < 500 * 1024 &&
@@ -136,12 +132,8 @@ app.post('/stiker', async (req, res) => {
   }
   terakhirStiker = Date.now()
   try {
-    const [cek] = await sock.onWhatsApp(n)
-    if (!cek || !cek.exists) {
-      return res.status(404).json({ ok: false, pesan: 'Nomor tujuan tidak terdaftar di WhatsApp' })
-    }
-    await sock.sendMessage(cek.jid, { sticker: buf })
-    res.json({ ok: true, dari: nomor, tujuan: n })
+    await sock.sendMessage(nomor + '@s.whatsapp.net', { sticker: buf })
+    res.json({ ok: true, dari: nomor, tujuan: nomor })
   } catch (e) {
     console.error('Gagal kirim stiker:', e.message)
     res.status(500).json({ ok: false, pesan: 'Gagal mengirim stiker: ' + e.message })
