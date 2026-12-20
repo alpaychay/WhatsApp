@@ -1,13 +1,12 @@
 {
-  "name": "whatsapp-api",
+  "name": "multiline-wa-api",
   "version": "1.0.0",
+  "private": true,
   "main": "index.js",
-  "scripts": { "start": "node index.js", "dev": "node index.js" },
-  "engines": { "node": ">=18" },
+  "scripts": { "start": "node index.js" },
   "dependencies": {
-    "@whiskeysockets/baileys": "^6.7.9",
+    "@whiskeysockets/baileys": "6.7.24",
     "express": "^4.21.2",
-    "pino": "^9.5.0",
-    "qrcode": "^1.5.4"
+    "pino": "^9.6.0"
   }
 }
